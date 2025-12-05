@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>БУНҐЄР РАН: ULTIMATE EDITION</title>
+    <style>
+        /* --- ОСНОВНІ СТИЛІ --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-drag: none; }
+        body {
+            margin: 0; padding: 0;
+            background-color: #1a1a1a;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden;
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,1);
+            border-radius: 4px;
+            background-color: #000;
+            width: 960px; height: 640px;
+            overflow: hidden;
+        }
+
+        canvas { display: block; }
+
+        /* ІНТЕРФЕЙС */
+        #ui-layer {
+            position: absolute; top: 20px; left: 20px;
+            color: white; text-shadow: 3px 3px 0 #000;
+            font-size: 24px; pointer-events: none; z-index: 10;
+        }
+
+        #msg-layer, #loading-screen {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 40px; border-radius: 10px;
+            text-align: center; color: #FFD700;
+            display: none; z-index: 80;
+            border: 2px solid white; font-size: 26px;
+        }
+        #loading-screen { display: block; }
+
+        #msg-text { font-size: 52px; margin: 0 0 16px 0; color: #FFD700; text-shadow: 4px 4px 0 #000; }
+        #msg-info { margin: 8px 0; line-height: 1.5; }
+        #msg-extra { font-size: 20px; margin-top: 12px; }
+
+        /* МЕНЮ */
+        #main-menu {
+            position: absolute; inset: 0;
+            display: none; flex-direction: column;
+            z-index: 70; background: radial-gradient(circle at top, #4b7fff 0, #000 60%);
+            overflow: hidden;
+        }
+        .menu-tabs {
+            display: flex; justify-content: center;
+            background: rgba(0,0,0,0.6); padding: 15px 0;
+            z-index: 100; width: 100%; position: absolute; top: 0;
+        }
+        .tab-btn {
+            background: transparent; border: none; color: #aaa;
+            font-family: 'Arial Black', sans-serif; font-size: 22px;
+            padding: 5px 30px; cursor: pointer; text-transform: uppercase;
+            transition: 0.2s; border-bottom: 4px solid transparent;
+        }
+        .tab-btn.active { color: #FFD700; border-bottom: 4px solid #FFD700; text-shadow: 0 0 15px rgba(255, 215, 0, 0.6); }
+        .tab-btn:hover { color: #fff; }
+
+        .menu-page {
+            position: absolute; top: 60px; bottom: 0; left: 0; right: 0;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 90;
+        }
+        .menu-page.active { display: flex; }
+
+        /* АНІМАЦІЯ ФОНУ МЕНЮ */
+        .m-sprite { position: absolute; opacity: 0.2; filter: drop-shadow(0 0 12px rgba(0,0,0,0.9)); pointer-events: none; animation: floatXY linear infinite; z-index: 1; }
+        .m1 { width: 170px; top: 5%; left: 8%; animation-duration: 40s; }
+        .m2 { width: 140px; top: 65%; left: 12%; animation-duration: 32s; animation-direction: reverse; }
+        .m3 { width: 180px; top: 16%; left: 65%; animation-duration: 45s; }
+        .m4 { width: 160px; top: 60%; left: 70%; animation-duration: 38s; animation-direction: reverse; }
+        .m5 { width: 120px; top: 35%; left: 40%; animation-duration: 50s; }
+        @keyframes floatXY {
+            0% { transform: translate(0,0) rotate(0deg); }
+            25% { transform: translate(40px,-30px) rotate(3deg); }
+            50% { transform: translate(-20px,20px) rotate(-3deg); }
+            75% { transform: translate(20px,40px) rotate(2deg); }
+            100% { transform: translate(0,0) rotate(0deg); }
+        }
+
+        /* КНОПКИ ТА ІНПУТИ */
+        .menu-title { font-size: 46px; letter-spacing: 3px; color: #FFD700; text-shadow: 0 0 18px #000, 4px 4px 0 #000; margin-bottom: 10px; }
+        .menu-sub { font-size: 18px; color: #ddd; text-shadow: 2px 2px 0 #000; margin-bottom: 30px; }
+
+        .level-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; width: 700px; }
+        .btn {
+            padding: 12px 10px; background: linear-gradient(180deg, #ffc800, #ff8800);
+            border: 2px solid #fff; border-radius: 8px; font-size: 18px; font-weight: bold; color: #000;
+            cursor: pointer; box-shadow: 0 0 12px rgba(0,0,0,0.7); transition: 0.1s; text-align: center;
+        }
+        .btn:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 0 20px rgba(255,200,0,0.6); background: linear-gradient(180deg, #ffe066, #ff9900); }
+        .btn:active { transform: translateY(1px) scale(0.98); }
+
+        .online-inputs { display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px; width: 300px; }
+        .input-field {
+            padding: 12px; font-size: 18px; border-radius: 8px; border: 2px solid #fff;
+            background: rgba(0,0,0,0.7); color: #FFD700; text-align: center; font-family: 'Arial Black', sans-serif; outline: none;
+        }
+
+        /* МАГАЗИН */
+        .skin-header { font-size: 24px; color: #FFD700; margin-bottom: 10px; text-shadow: 2px 2px 0 #000; }
+        .skin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; width: 500px; margin-bottom: 20px; }
+        .skin-card {
+            background: rgba(0,0,0,0.6); border: 2px solid #555; border-radius: 12px;
+            padding: 15px; display: flex; flex-direction: column; align-items: center;
+            transition: 0.2s; cursor: pointer; position: relative;
+        }
+        .skin-card:hover { transform: translateY(-5px); border-color: #aaa; }
+        .skin-card.selected { border-color: #FFD700; box-shadow: 0 0 20px rgba(255, 215, 0, 0.4); background: rgba(255,215,0,0.15); }
+        .skin-card.equipped { border: 3px solid #32CD32 !important; box-shadow: 0 0 25px rgba(50, 205, 50, 0.5) !important; }
+        .skin-card.locked { opacity: 0.7; }
+        .skin-card.locked .skin-img { filter: grayscale(1) brightness(0.4); }
+        
+        .skin-img { height: 90px; margin-bottom: 10px; filter: drop-shadow(0 4px 4px #000); }
+        .skin-title { font-size: 18px; color: white; margin-bottom: 5px; }
+        .skin-price { font-size: 16px; color: #ffd700; }
+        .skin-status { font-size: 14px; color: #888; margin-top: 5px; }
+        
+        .buy-btn {
+            background: #28a745; border: 2px solid #fff; color: white;
+            padding: 10px 30px; font-size: 20px; font-weight: bold; cursor: pointer;
+            text-transform: uppercase; box-shadow: 0 0 10px rgba(0,0,0,0.5); display: none;
+        }
+        .buy-btn:hover { background: #218838; transform: scale(1.05); }
+        .equip-btn {
+            background: #007bff; border: 2px solid #fff; color: white;
+            padding: 10px 30px; font-size: 20px; font-weight: bold; cursor: pointer;
+            text-transform: uppercase; display: none;
+        }
+        .equip-btn:hover { background: #0069d9; transform: scale(1.05); }
+
+        /* GTA LOADING */
+        #gta-loading-overlay { position: absolute; inset: 0; background: #000; display: none; flex-direction: column; padding: 24px 30px 22px; z-index: 75; }
+        .gta-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .gta-logo { font-size: 46px; letter-spacing: 4px; color: #ffd700; text-shadow: 0 0 18px #000, 4px 4px 0 #000; }
+        .gta-logo span { font-size: 30px; color: #fff; }
+        .gta-chapter { font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: #bbb; }
+        .gta-strip { position: relative; flex: 1; margin: 14px 0 16px; display: flex; gap: 8px; }
+        .gta-panel { flex: 1; position: relative; overflow: hidden; background: #111; border: 2px solid rgba(255,255,255,0.18); box-shadow: 0 0 14px rgba(0,0,0,0.9); transform: translateY(20px) scale(1.03); opacity: 0; animation: gtaPanelIn 1s ease-out forwards; }
+        .gta-panel:nth-child(1){ animation-delay: 0.1s; } .gta-panel:nth-child(2){ animation-delay: 0.4s; } .gta-panel:nth-child(3){ animation-delay: 0.7s; } .gta-panel:nth-child(4){ animation-delay: 1.0s; }
+        @keyframes gtaPanelIn { 0%{ opacity: 0; transform: translateY(40px) scale(1.08); } 100%{ opacity: 1; transform: translateY(0) scale(1); } }
+        .gta-panel-tint { position: absolute; inset: 0; mix-blend-mode: multiply; opacity: 0.55; }
+        .gta-panel:nth-child(1) .gta-panel-tint { background: #5ea2ff; } .gta-panel:nth-child(2) .gta-panel-tint { background: #ff7a92; }
+        .gta-panel:nth-child(3) .gta-panel-tint { background: #6bff9a; } .gta-panel:nth-child(4) .gta-panel-tint { background: #ffe27b; }
+        .gta-char { position: absolute; left: 50%; top: 50%; width: 80%; max-height: 120%; object-fit: contain; filter: grayscale(0.15) contrast(1.1); transform: translate(-50%, -50%); }
+        .gta-caption { position: absolute; left: 10px; bottom: 8px; font-size: 13px; text-shadow: 2px 2px 0 #000; color: #fff; }
+        .gta-footer { margin-top: 4px; }
+        .gta-bar-outer { height: 16px; border: 2px solid #fff; background: #111; overflow: hidden; box-shadow: 0 0 10px #000; }
+        .gta-bar-inner { width: 0%; height: 100%; background: linear-gradient(90deg, #ffe066, #ff9900); box-shadow: 0 0 15px rgba(255,200,0,0.9); transition: width .15s linear; }
+        .gta-row { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: #d0d0d0; }
+        .gta-tip-label { text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 2px; font-size: 11px; }
+        .gta-tip-text { font-size: 13px; }
+        
+        #start-screen { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 60; background: radial-gradient(circle at top, #3b6aff 0, #000 60%); }
+        .start-title { font-size: 56px; color: #ffd700; text-shadow: 0 0 20px #000, 4px 4px 0 #000; margin-bottom: 24px; }
+
+        /* КНОПКА SKIP */
+        #skip-btn {
+            position: absolute; bottom: 140px; right: 40px;
+            background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.6);
+            color: white; padding: 12px 24px; font-family: 'Arial Black', sans-serif;
+            cursor: pointer; z-index: 100; text-transform: uppercase; letter-spacing: 2px;
+            transition: 0.2s; font-size: 14px;
+        }
+        #skip-btn:hover { background: rgba(255, 255, 255, 0.35); border-color: #fff; transform: scale(1.05); }
+
+        /* ПАСХАЛКА */
+        #easter-egg-ghost {
+            position: absolute; bottom: 10px; left: 10px; width: 150px;
+            opacity: 0.15; pointer-events: none; z-index: 5; transition: opacity 0.5s;
+        }
+    </style>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onDisconnect, onValue, remove, push, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDpSh_EsavGgqxS1VHuZSuYNpZMmHuNk",
+            authDomain: "bunger-6ac23.firebaseapp.com",
+            databaseURL: "https://bunger-6ac23-default-rtdb.firebaseio.com",
+            projectId: "bunger-6ac23",
+            storageBucket: "bunger-6ac23.firebasestorage.app",
+            messagingSenderId: "45704104532",
+            appId: "1:45704104532:web:14f34b00202a8d9f16fbc1",
+            measurementId: "G-5FMPC5GJB7"
+        };
+
+        // Безпечна ініціалізація
+        let app, db;
+        try {
+            app = initializeApp(firebaseConfig);
+            db = getDatabase(app);
+            window.firebaseDB = db;
+            window.firebaseRef = ref;
+            window.firebaseSet = set;
+            window.firebaseUpdate = update;
+            window.firebaseOnDisconnect = onDisconnect;
+            window.firebaseOnValue = onValue;
+            window.firebaseRemove = remove;
+            window.firebasePush = push;
+        } catch(e) {
+            console.error("Firebase init failed:", e);
+            alert("Помилка підключення до Firebase. Онлайн може не працювати.");
+        }
+    </script>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui-layer">
+        <div>РІВЕНЬ: <span id="level">-</span></div>
+        <div>БАЛИ: <span id="score">0</span></div>
+    </div>
+
+    <div id="start-screen">
+        <div class="start-title">БУНҐЄР РАН</div>
+        <button id="start-btn" class="btn">START</button>
+    </div>
+
+    <div id="main-menu">
+        <div id="menu-bg">
+            <img class="m-sprite m1" src="https://i.postimg.cc/0ycTRBZH/arik.png">
+            <img class="m-sprite m2" src="https://i.postimg.cc/76NnCpch/photo-2025-11-30-15-06-17-removebg-preview.png">
+            <img class="m-sprite m3" src="https://i.postimg.cc/nrByyVwq/vorog.png">
+            <img class="m-sprite m4" src="https://i.postimg.cc/5NxsKR4f/photo-2025-11-30-07-15-50.jpg">
+            <img class="m-sprite m5" src="https://i.postimg.cc/T1Vsk7pt/smetana.png">
+        </div>
+
+        <img id="easter-egg-ghost" src="https://i.postimg.cc/76NnCpch/photo-2025-11-30-15-06-17-removebg-preview.png">
+        
+        <div class="menu-tabs">
+            <button class="tab-btn" onclick="openTab('story')">СЮЖЕТ</button>
+            <button class="tab-btn active" onclick="openTab('levels')">РІВНІ</button>
+            <button class="tab-btn" onclick="openTab('online')">ОНЛАЙН</button>
+            <button class="tab-btn" onclick="openTab('skins')">СКІНИ</button>
+        </div>
+
+        <div id="tab-story" class="menu-page">
+            <div class="menu-title">СЮЖЕТ</div>
+            <div class="menu-sub">Тут поки порожньо... БУНҐЄРИ мовчать.</div>
+        </div>
+
+        <div id="tab-levels" class="menu-page active">
+            <div class="menu-title">ОБЕРИ РІВЕНЬ</div>
+            <div class="menu-sub">Поки БУНҐЄРИ ще теплі</div>
+            <div class="level-grid">
+                <button class="btn level-btn" data-level="1">Рівень 1</button>
+                <button class="btn level-btn" data-level="2">Рівень 2</button>
+                <button class="btn level-btn" data-level="3">Рівень 3</button>
+                <button class="btn level-btn" data-level="4">Рівень 4</button>
+                <button class="btn level-btn" data-level="5">Рівень 5</button>
+                <button class="btn level-btn" data-level="6">Рівень 6</button>
+                <button class="btn level-btn" data-level="7">Рівень 7</button>
+                <button class="btn" id="random-level">Рандом</button>
+            </div>
+            <div style="margin-top:20px; color:#bbb; font-size:14px; text-shadow:2px 2px 0 #000;">
+                Підказка: <b>K</b> - вихід у меню
+            </div>
+        </div>
+
+        <div id="tab-online" class="menu-page">
+            <div class="menu-title">ОНЛАЙН</div>
+            <div class="menu-sub">Налаштування підключення</div>
+            <div class="online-inputs">
+                <input type="text" id="nickname-input" class="input-field" placeholder="Твій Нікнейм" maxlength="12">
+                <input type="text" id="room-input" class="input-field" placeholder="Код кімнати (напр. 123)" maxlength="10">
+                <select id="online-level-select" class="input-field" style="cursor: pointer;">
+                    <option value="0">Рівень 1</option>
+                    <option value="1">Рівень 2</option>
+                    <option value="2">Рівень 3</option>
+                    <option value="3">Рівень 4</option>
+                    <option value="4">Рівень 5</option>
+                    <option value="5">Рівень 6</option>
+                    <option value="6">Рівень 7</option>
+                </select>
+            </div>
+            <button class="btn" id="join-online-btn" style="font-size: 24px; padding: 15px 40px;">ПІДКЛЮЧИТИСЬ</button>
+            <div style="margin-top:20px; color:#bbb; font-size:14px; text-shadow:2px 2px 0 #000; max-width: 400px; text-align: center;">
+                <span style="color: #FFD700;">ВАЖЛИВО:</span> Домовтесь з друзями вибрати <b>ОДНАКОВИЙ РІВЕНЬ</b> і ввести <b>ОДНАКОВИЙ КОД</b> кімнати!
+            </div>
+        </div>
+
+        <div id="tab-skins" class="menu-page">
+            <div class="menu-title">ГАРДЕРОБ</div>
+            <div class="skin-header">Твої бали: <span id="shop-score-display" style="color:white">0</span></div>
+            <div class="skin-grid">
+                <div class="skin-card selected" id="card-normal" onclick="selectSkin('normal')">
+                    <img src="https://i.postimg.cc/0ycTRBZH/arik.png" class="skin-img">
+                    <div class="skin-title">Класичний Арік</div>
+                    <div class="skin-price">Безкоштовно</div>
+                    <div class="skin-status" id="status-normal">ВИБРАНО</div>
+                </div>
+                <div class="skin-card locked" id="card-naminalo" onclick="selectSkin('naminalo')">
+                    <img src="https://dl.dropboxusercontent.com/scl/fi/30630ky8tfkb7lntpb3et/IMG_4414-removebg-preview.png?rlkey=s81r7djwqjhriipt3p3zkz3ch&st=pnwwwhl7" class="skin-img">
+                    <div class="skin-title">НАМИНАЛО</div>
+                    <div class="skin-price">1000 балів</div>
+                    <div class="skin-status" id="status-naminalo">ЗАБЛОКОВАНО</div>
+                </div>
+            </div>
+            <button id="btn-equip" class="equip-btn" onclick="equipSkin()">ВИБРАТИ</button>
+            <button id="btn-buy" class="buy-btn" onclick="buySkin()">КУПИТИ (1000)</button>
+        </div>
+    </div>
+
+    <div id="gta-loading-overlay">
+        <div class="gta-header"><div class="gta-logo">БУНҐЄР <span>RAN</span></div><div class="gta-chapter">Вулиці БУНҐЄР-Сіті</div></div>
+        <div class="gta-strip">
+            <div class="gta-panel"><div class="gta-panel-tint"></div><img class="gta-char char1" src="https://i.postimg.cc/0ycTRBZH/arik.png"><div class="gta-caption">Арік</div></div>
+            <div class="gta-panel"><div class="gta-panel-tint"></div><img class="gta-char char2" src="https://i.postimg.cc/76NnCpch/photo-2025-11-30-15-06-17-removebg-preview.png"><div class="gta-caption">Super Mode</div></div>
+            <div class="gta-panel"><div class="gta-panel-tint"></div><img class="gta-char char3" src="https://i.postimg.cc/nrByyVwq/vorog.png"><div class="gta-caption">Ворог</div></div>
+            <div class="gta-panel"><div class="gta-panel-tint"></div><img class="gta-char char4" src="https://i.postimg.cc/T1Vsk7pt/smetana.png"><div class="gta-caption">Куля</div></div>
+        </div>
+        <div class="gta-footer">
+            <div class="gta-bar-outer"><div id="gta-bar-inner" class="gta-bar-inner"></div></div>
+            <div class="gta-row"><div><div class="gta-tip-label">Підказка</div><div id="gta-tip" class="gta-tip-text"></div></div><div id="gta-percent">0%</div></div>
+        </div>
+        <button id="skip-btn">SKIP >></button>
+    </div>
+
+    <div id="msg-layer">
+        <h1 id="msg-text">GAME OVER</h1>
+        <p id="msg-info">RESTART - R<br>Наступний рівень - ПРОБІЛ</p>
+        <p id="msg-extra"></p>
+    </div>
+    
+    <div id="loading-screen">Завантаження...</div>
+</div>
+
+<script>
+// ----- ЗОБРАЖЕННЯ -----
+const LINK_PLAYER = "https://i.postimg.cc/0ycTRBZH/arik.png";
+const LINK_BURGER = "https://i.postimg.cc/5NxsKR4f/photo-2025-11-30-07-15-50.jpg";
+const LINK_ENEMY = "https://i.postimg.cc/nrByyVwq/vorog.png";
+const LINK_BOSS_NORMAL = "https://i.postimg.cc/G3636H9y/nadijka.png";
+const LINK_BOSS_LOOK = "https://i.postimg.cc/SKKpnhjB/luk-ap.png";
+const LINK_BULLET = "https://i.postimg.cc/T1Vsk7pt/smetana.png";
+const LINK_SUPER_ICON = "https://i.postimg.cc/FKZPMdZ3/voda-sprite-125l-6stup-sprite0-removebg-preview.png";
+const LINK_SUPER_FORM = "https://i.postimg.cc/76NnCpch/photo-2025-11-30-15-06-17-removebg-preview.png";
+const LINK_BOSS_SILENT = "https://dl.dropboxusercontent.com/scl/fi/4y6z693dkh02g7f5ac8de/IMG_4318-removebg-preview.png?rlkey=98d0ffk2keki6w9x7hhi97kf6";
+const LINK_BULLET_SILENT = "https://dl.dropboxusercontent.com/scl/fi/c9fd5b6ai75a7585syzx2/IMG_4316-removebg-preview.png?rlkey=cvokefssrpzbt8suwcr21c0rk";
+const LINK_SKIN_NAMINALO = "https://dl.dropboxusercontent.com/scl/fi/30630ky8tfkb7lntpb3et/IMG_4414-removebg-preview.png?rlkey=s81r7djwqjhriipt3p3zkz3ch&st=lgccqf7b";
+
+const eatSound = new Audio("https://dl.dropboxusercontent.com/scl/fi/py41udhiymmie3zld2q8y/IMG_4273.mp3?rlkey=csz866m4n10w41914prpn7x3r&st=kq72wbhx");
+const burpSound = new Audio("https://dl.dropboxusercontent.com/scl/fi/8fd5jr0cbouc6x50uyr5r/burp-short-smartsound-fx-1-00-00.mp3?rlkey=w4gpea20blkrvnpori46zufyj&st=nsm1mq4p");
+const bossShotSound = new Audio("https://dl.dropboxusercontent.com/scl/fi/7nz2z5tsk6onfjsiey5px/ScreenRecording_11-30-2025-22-28-53_1.mp3?rlkey=0qfetmfbxhmzjw4hvmxo8qgsr&st=zsgb5alf");
+const gtaMusic = new Audio("https://dl.dropboxusercontent.com/scl/fi/rzhliln26nr0ezieuud1o/GTA-IV-Loading-Screen-Theme-REMASTERED-EXTENDED-YouTube-Google-Chrome-2025-11-30-17-38-30.mp3?rlkey=hv4zrcnnp0lb47tcv6nvgfck0&st=kerdo4te");
+gtaMusic.loop = false;
+
+// ----- ЗМІННІ ГРИ -----
+const VIEW_WIDTH = 960, VIEW_HEIGHT = 640, TILE = 80;
+const GRAVITY = 0.7, SPEED = 8, JUMP = -22;
+const PLAYER_BASE_W = 70, PLAYER_BASE_H = 80;
+const BIG_SCALE = 1.5;
+
+let myPlayerId = null, currentRoom = null, myNickname = "Player";
+let isOnlineMode = false;
+let remotePlayers = {}; 
+let lastSentTime = 0; 
+const SEND_RATE = 30; // Оптимальна частота (30ms)
+let isRoomHost = false;
+let lastWorldSentTime = 0;
+const WORLD_SEND_RATE = 120; // ms між відправками стану ворогів/босів
+
+// Магазин
+let savedScore = 0;       
+let unlockedSkins = ['normal']; 
+let equippedSkin = 'normal';   
+
+const LEVELS = [
+    ["                                                  ", "                                                  ", "                                                  ", "          B          B                            ", "       222?222                222?2               ", "   P                  E         E            F    ", "                                                  ", "11111111111111111111111111111111111111111111111111"],
+    ["                                                  ", "                        E                         ", "                   B      B                       ", "        222?2    22E   22222   E    ?             ", "                                                  ", "   P        E      2222       E              F    ", "                                                  ", "11111111        1111111111       11111111111111111"],
+    ["                                                  ", "                              B                   ", "                 222?2      22222             E   ", "            E          22E22                      ", "      2222        2222        2222                ", "   P        B          E                 F        ", "                                                  ", "11111111111111111111111111111111111111111111111111"],
+    ["                                                  ", "              B        B                          ", "       2222222222  2222222222      ?             ", "       2E     2E    2E    2E   E                  ", "      2222        2222        2222          F     ", "   P        B          E                          ", "                                                  ", "11111111111111111111111111111111111111111111111111"],
+    ["                                                  ", "                       B                          ", "            2222    2222222     2222              ", "      E     2E2      E   E      2E2      E        ", "   P      22222   ?      2222          B      F   ", "                                                  ", "                                                  ", "11111111111111111111111111111111111111111111111111"],
+    ["                                                  ", "                 22        22        22      F    ", "               2222      2222      2222           ", "            222222    222222    222222            ", "         22     22        22        22            ", "   P      B                                       ", "                                                  ", "11111      11111      11111      11111      11111"],
+    ["                                                  ", "          2      22       2      22        F      ", "         22     222      22     222               ", "        222    2222    222    2222                ", "     22     22     22      22                     ", "   P      B                                       ", "                                                  ", "11111   111   11111   111   11111   111   1111111"]
+];
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = VIEW_WIDTH; canvas.height = VIEW_HEIGHT;
+
+const msgLayer = document.getElementById('msg-layer');
+const msgText = document.getElementById('msg-text');
+const msgInfo = document.getElementById('msg-info');
+const msgExtra = document.getElementById('msg-extra');
+const loadingScreen = document.getElementById('loading-screen');
+const scoreEl = document.getElementById('score');
+const levelEl = document.getElementById('level');
+const mainMenuEl = document.getElementById('main-menu');
+const levelBtns = document.querySelectorAll('.level-btn');
+const randomLevelBtn = document.getElementById('random-level');
+const joinOnlineBtn = document.getElementById('join-online-btn');
+const nicknameInput = document.getElementById('nickname-input');
+const roomInput = document.getElementById('room-input');
+const gtaOverlay = document.getElementById('gta-loading-overlay');
+const gtaBarInner = document.getElementById('gta-bar-inner');
+const gtaPercentEl = document.getElementById('gta-percent');
+const gtaTipEl = document.getElementById('gta-tip');
+const startScreenEl = document.getElementById('start-screen');
+const startBtn = document.getElementById('start-btn');
+
+let tiles=[], enemies=[], burgers=[], bullets=[], finish=null, clouds=[];
+let currentLevel = 0;
+let player = { x:100,y:100,w:PLAYER_BASE_W,h:PLAYER_BASE_H, vx:0,vy:0,grounded:false,dead:false, big:false,bigTime:0 };
+let playerSkin = "normal", drinkActive = false, superCharges = 1;
+let camera = {x:0}, score = 0, gameRunning = false, inMenu = false;
+
+// Ініціалізація зображень
+const imgPlayer=new Image(), imgBurger=new Image(), imgEnemy=new Image();
+const imgBossNormal=new Image(), imgBossLook=new Image(), imgBullet=new Image();
+const imgSuperIcon=new Image(), imgSuperForm=new Image();
+const imgBossSilent=new Image(), imgBulletSilent=new Image();
+const imgSkinNaminalo = new Image();
+
+let imagesLoaded = 0; 
+const totalImages = 11;
+
+const isImgOk = img => img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0;
+ 
+
+const keys = { right:false, left:false, up:false };
+let keyU=false, keyZ=false, keyB=false, keyO=false, keyN=false, keyP=false;
+
+const FUN_LINES_WIN = ["БУНҐЄРИ прийняті.", "Ти як пилосос по БУНҐЄРАХ.", "Рекорд БУНҐЄРЛЕНДУ."];
+const FUN_LINES_LOSE = ["БУНҐЄРИ розбіглись.", "Треба догризти.", "Ще один трай."];
+const GTA_TIPS = ["Не пропускай супер-бургер.", "Тисни G для сили.", "Більше БУНҐЄРІВ."];
+
+function onAssetLoaded(){
+    imagesLoaded++;
+    if(imagesLoaded>=totalImages){
+        loadingScreen.style.display='none';
+        startScreenEl.style.display='flex';
+        loop();
+    }
+}
+
+[imgPlayer, imgBurger, imgEnemy, imgBossNormal, imgBossLook, imgBullet, 
+ imgSuperIcon, imgSuperForm, imgBossSilent, imgBulletSilent, imgSkinNaminalo]
+.forEach(img => {
+    img.onload = onAssetLoaded;
+    img.onerror = () => { console.log("Failed load:", img.src); onAssetLoaded(); }; // Fallback
+});
+
+imgPlayer.src=LINK_PLAYER; imgBurger.src=LINK_BURGER; imgEnemy.src=LINK_ENEMY;
+imgBossNormal.src=LINK_BOSS_NORMAL; imgBossLook.src=LINK_BOSS_LOOK; imgBullet.src=LINK_BULLET;
+imgSuperIcon.src=LINK_SUPER_ICON; imgSuperForm.src=LINK_SUPER_FORM;
+imgBossSilent.src=LINK_BOSS_SILENT; imgBulletSilent.src=LINK_BULLET_SILENT;
+imgSkinNaminalo.src=LINK_SKIN_NAMINALO;
+
+window.openTab = function(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.menu-page').forEach(p => p.classList.remove('active'));
+    const btn = document.querySelector(`.tab-btn[onclick="openTab('${tabName}')"]`);
+    const page = document.getElementById(`tab-${tabName}`);
+    if(btn) btn.classList.add('active');
+    if(page) page.classList.add('active');
+};
+
+// ----- ФУНКЦІЯ ПОВНОГО ОЧИЩЕННЯ (FIX) -----
+function resetGameState() {
+    tiles = [];
+    enemies = [];
+    burgers = [];
+    bullets = [];
+    clouds = [];
+    finish = null;
+
+    player.vx = 0; player.vy = 0;
+    player.x = 100; player.y = 100;
+    player.dead = false; player.grounded = false;
+    player.big = false; player.bigTime = 0;
+    drinkActive = false;
+    
+    // Скидаємо клавіші, щоб герой не біг сам
+    keys.right = false; keys.left = false; keys.up = false;
+
+    if(playerSkin === "superDrink") {
+        playerSkin = "normal";
+    }
+    gameRunning = false;
+}
+
+// ----- МАГАЗИН -----
+let selectedShopSkin = 'normal';
+
+function loadGameData() {
+    try {
+        const data = localStorage.getItem('bungerSaveData');
+        if (data) {
+            const parsed = JSON.parse(data);
+            savedScore = parsed.score || 0;
+            unlockedSkins = parsed.skins || ['normal'];
+            equippedSkin = parsed.equipped || 'normal';
+        }
+    } catch(e) { console.error(e); }
+    updateShopUI();
+}
+
+function saveGameData() {
+    const data = { score: savedScore, skins: unlockedSkins, equipped: equippedSkin };
+    localStorage.setItem('bungerSaveData', JSON.stringify(data));
+    updateShopUI();
+}
+
+window.selectSkin = function(skinName) {
+    selectedShopSkin = skinName;
+    updateShopUI();
+};
+
+function updateShopUI() {
+    const shopScoreEl = document.getElementById('shop-score-display');
+    if(shopScoreEl) shopScoreEl.innerText = savedScore;
+
+    document.querySelectorAll('.skin-card').forEach(c => {
+        c.classList.remove('selected');
+        c.classList.remove('equipped');
+    });
+    
+    const card = document.getElementById('card-' + selectedShopSkin);
+    if(card) card.classList.add('selected');
+    
+    // Підсвічуємо активний скін зеленою рамкою
+    const equippedCard = document.getElementById('card-' + equippedSkin);
+    if(equippedCard) equippedCard.classList.add('equipped');
+
+    const btnBuy = document.getElementById('btn-buy');
+    const btnEquip = document.getElementById('btn-equip');
+    const isUnlocked = unlockedSkins.includes(selectedShopSkin);
+    const isEquipped = (equippedSkin === selectedShopSkin);
+
+    if(btnBuy) btnBuy.style.display = 'none';
+    if(btnEquip) btnEquip.style.display = 'none';
+
+    document.getElementById('status-normal').innerText = (equippedSkin === 'normal') ? "ВИБРАНО" : "КУПЛЕНО";
+    document.getElementById('status-naminalo').innerText = unlockedSkins.includes('naminalo') ? ((equippedSkin === 'naminalo') ? "ВИБРАНО" : "КУПЛЕНО") : "ЗАБЛОКОВАНО";
+    
+    if(unlockedSkins.includes('naminalo')) {
+        document.getElementById('card-naminalo').classList.remove('locked');
+    }
+
+    if (!isUnlocked) {
+        if(btnBuy) {
+            btnBuy.style.display = 'block';
+            if (savedScore >= 1000) {
+                btnBuy.style.opacity = "1"; btnBuy.style.cursor = "pointer";
+            } else {
+                btnBuy.style.opacity = "0.5"; btnBuy.style.cursor = "not-allowed";
+            }
+        }
+    } else if (!isEquipped) {
+        if(btnEquip) btnEquip.style.display = 'block';
+    }
+}
+
+window.buySkin = function() {
+    if (selectedShopSkin === 'naminalo') {
+        if (savedScore >= 1000) {
+            savedScore -= 1000;
+            unlockedSkins.push('naminalo');
+            alert("Скін НАМИНАЛО куплено!");
+            saveGameData();
+        } else {
+            alert("Не вистачає балів! Треба 1000.");
+        }
+    }
+};
+
+window.equipSkin = function() {
+    if (unlockedSkins.includes(selectedShopSkin)) {
+        equippedSkin = selectedShopSkin;
+        saveGameData();
+    }
+};
+
+loadGameData();
+
+// ----- ГЕЙМПЛЕЙ -----
+function isSolidTile(t){ return t.type==='grass'||t.type==='brick'||t.type==='lucky'; }
+
+function solidAt(px,py){
+    for(let t of tiles){
+        if(!isSolidTile(t)) continue;
+        let ty=t.y+(t.offsetY||0);
+        if(px>=t.x && px<t.x+TILE && py>=ty && py<ty+TILE) return true;
+    }
+    return false;
+}
+
+function openMainMenu(){
+    inMenu=true; gameRunning=false; isOnlineMode = false;
+    if(myPlayerId && currentRoom && window.firebaseRemove){
+        const pRef = window.firebaseRef(window.firebaseDB, `rooms/${currentRoom}/players/${myPlayerId}`);
+        window.firebaseRemove(pRef);
+        const roomRef = window.firebaseRef(window.firebaseDB, `rooms/${currentRoom}/players`);
+        window.firebaseOnValue(roomRef, () => {}); 
+        myPlayerId = null; currentRoom = null;
+    }
+    msgLayer.style.display='none'; mainMenuEl.style.display='flex';
+    gtaOverlay.style.display='none'; startScreenEl.style.display='none';
+    levelEl.innerText='-'; scoreEl.innerText="0";
+}
+
+function startLevelFromMenu(idx){
+    resetGameState(); // Критично важливо
+    isOnlineMode = false; score=0; scoreEl.innerText="0";
+    currentLevel = idx; loadLevel(LEVELS[currentLevel]);
+    gameRunning=true; inMenu=false; mainMenuEl.style.display='none'; levelEl.innerText=currentLevel+1;
+}
+
+function startOnlineGame(){
+    const nick = document.getElementById('nickname-input').value.trim();
+    const room = document.getElementById('room-input').value.trim();
+    const levelSelect = document.getElementById('online-level-select');
+    const selectedLevelIdx = parseInt(levelSelect.value, 10);
+
+    if(!nick || !room) { alert("Введи Нікнейм та Код кімнати!"); return; }
+    if(!window.firebaseDB) { alert("Помилка Firebase."); return; }
+    
+    resetGameState();
+
+    myNickname = nick; 
+    currentRoom = room; 
+    isOnlineMode = true;
+
+    score=0; 
+    scoreEl.innerText="ONLINE"; 
+    levelEl.innerText = selectedLevelIdx + 1; 
+    loadLevel(LEVELS[selectedLevelIdx]); 
+    
+    gameRunning = true; inMenu = false; mainMenuEl.style.display='none';
+
+    const playersRef = window.firebaseRef(window.firebaseDB, `rooms/${currentRoom}/players`);
+    const newPlayerRef = window.firebasePush(playersRef);
+    myPlayerId = newPlayerRef.key;
+    
+    window.firebaseOnDisconnect(newPlayerRef).remove();
+    
+    window.firebaseOnValue(playersRef, (snapshot) => {
+        const data = snapshot.val() || {};
+
+        const ids = Object.keys(data);
+        const playerCount = ids.length;
+        ids.sort();
+        isRoomHost = (ids.length > 0 && ids[0] === myPlayerId);
+        if(playerCount > 6 && data[myPlayerId]) {
+            alert("Кімната переповнена (макс 6)! Знайди іншу.");
+            openMainMenu();
+            return;
+        }
+
+        remotePlayers = {}; 
+        for(let pid in data){
+            if(pid === myPlayerId) continue;
+            remotePlayers[pid] = { 
+                x: data[pid].x, 
+                y: data[pid].y, 
+                targetX: data[pid].x, 
+                targetY: data[pid].y,
+                skin: data[pid].skin || 'normal', 
+                isBig: data[pid].isBig || false, 
+                nickname: data[pid].nickname, 
+                dir: data[pid].dir || 1 
+            };
+        }
+    });
+}
+
+let gtaInterval = null;
+
+function gtaRandomTip(){
+    if(gtaTipEl) gtaTipEl.textContent = GTA_TIPS[Math.floor(Math.random()*GTA_TIPS.length)];
+}
+
+function finishGtaLoading() {
+    if(gtaInterval) clearInterval(gtaInterval);
+    gtaOverlay.style.display='none';
+    gtaMusic.pause();
+    gtaMusic.currentTime = 0;
+    openMainMenu();
+}
+
+function startInitialGtaLoading(){
+    startScreenEl.style.display='none';
+    gtaOverlay.style.display='flex';
+    mainMenuEl.style.display='none';
+    msgLayer.style.display='none';
+
+    gtaBarInner.style.width='0%';
+    gtaPercentEl.textContent='Завантаження: 0%';
+    gtaRandomTip();
+
+    gtaMusic.currentTime = 0;
+    gtaMusic.play().catch(e => console.log("Audio blocked:", e));
+
+    let totalMs = 15000; 
+    let elapsed = 0;
+    const step = 100;
+    let tick = 0;
+    const tipStep = Math.round(2000/step);
+
+    if(gtaInterval) clearInterval(gtaInterval);
+
+    gtaInterval = setInterval(()=>{
+        elapsed += step;
+        tick++;
+
+        let progress = Math.min(1, elapsed/totalMs);
+        gtaBarInner.style.width = (progress*100).toFixed(1)+"%";
+        gtaPercentEl.textContent="Завантаження: "+Math.floor(progress*100)+"%";
+
+        if(tick % tipStep === 0) gtaRandomTip();
+
+        if(progress >= 1){
+            finishGtaLoading();
+        }
+    }, step);
+}
+
+levelBtns.forEach(btn=>{ btn.addEventListener('click',()=>{ startLevelFromMenu(parseInt(btn.dataset.level,10)-1); }); });
+randomLevelBtn.addEventListener('click',()=>{ startLevelFromMenu(Math.floor(Math.random()*LEVELS.length)); });
+joinOnlineBtn.addEventListener('click', startOnlineGame);
+startBtn.addEventListener('click', startInitialGtaLoading);
+
+const skipBtnEl = document.getElementById('skip-btn');
+if(skipBtnEl) {
+    skipBtnEl.addEventListener('click', finishGtaLoading);
+}
+
+function loadLevel(mapData){
+    const MAP = mapData;
+    tiles=[]; enemies=[]; burgers=[]; bullets=[]; finish=null; clouds=[];
+    
+    player.vx=0; player.vy=0; player.dead=false; 
+    player.big=false; player.bigTime=0;
+    player.w=PLAYER_BASE_W; player.h=PLAYER_BASE_H;
+    playerSkin="normal"; drinkActive=false; superCharges=1;
+    
+    msgLayer.style.display='none';
+    const allowDynamicSpawn = !isOnlineMode || isRoomHost;
+    for(let r=0;r<MAP.length;r++){
+        for(let c=0;c<MAP[r].length;c++){
+            let ch = MAP[r][c];
+            let x=c*TILE, y=r*TILE;
+            if(ch==='1') tiles.push({x,y,w:TILE,h:TILE,type:'grass'});
+            if(ch==='2') tiles.push({x,y,w:TILE,h:TILE,type:'brick',offsetY:0,bumpAnim:0});
+            if(ch==='?') tiles.push({x,y,w:TILE,h:TILE,type:'lucky',used:false,offsetY:0,bumpAnim:0});
+            if(ch==='P'){ player.x=x; player.y=y; }
+            if(allowDynamicSpawn && ch==='E') enemies.push({x,y,w:80,h:80,vx:-2.5,vy:0,type:'enemy',dead:false});
+            if(allowDynamicSpawn && ch==='B') burgers.push({x,y,w:80,h:80,taken:false,points:100,vy:0,groundY:y});
+            if(ch==='F') finish={x,y,w:TILE,h:TILE};
+        }
+    }
+    for(let i=0;i<15;i++) clouds.push({x:Math.random()*(MAP[0].length*TILE), y:Math.random()*260, w:120+Math.random()*120, s:0.2+Math.random()*0.5});
+    camera.x=0;
+}
+
+function activateBigPlayer(){
+    const bottom = player.y+player.h; player.big=true; player.bigTime=15*60;
+    player.w=PLAYER_BASE_W*BIG_SCALE; player.h=PLAYER_BASE_H*BIG_SCALE; player.y=bottom-player.h;
+}
+function useSuperDrink(){
+    if(!gameRunning || inMenu) return; if(superCharges<=0) return;
+    superCharges--; burpSound.currentTime=0; burpSound.play().catch(()=>{});
+    activateBigPlayer(); drinkActive=true; playerSkin="superDrink";
+}
+
+function spawnBoss(variant){
+    if(!gameRunning || inMenu) return;
+    if(isOnlineMode && !isRoomHost) return; // у онлайні босів спавнить тільки хост
+    enemies.push({
+        x:player.x+200, y:player.y-160, 
+        w:140, h:140, 
+        vx:-2, vy:0, 
+        type:'boss', bossVariant: variant,
+        dead:false, shootCooldown:120, lookTimer:0, lookUp:false
+    });
+}
+
+function checkSecrets(){
+    if(keyU && keyZ){
+        const max=LEVELS.length; const input=prompt("Рівень (1-"+max+"):"); const n=parseInt(input,10);
+        if(!isNaN(n)&&n>=1&&n<=max) startLevelFromMenu(n-1);
+        keyU=keyZ=false;
+    }
+    if(keyB && keyO){ spawnBoss('normal'); keyB=keyO=false; }
+    if(keyN && keyP){ spawnBoss('silent'); keyN=keyP=false; }
+}
+
+function spawnBullet(e,speed,size){
+    let bType = (e.bossVariant === 'silent') ? 'silent' : 'normal';
+    bullets.push({
+        x:e.x+e.w/2-size/2, y:e.y+e.h/2-size/2, 
+        w:size, h:size, vx:0, vy:0, speed:speed, life:300, bulletType: bType 
+    });
+    if(e.bossVariant !== 'silent'){
+        bossShotSound.currentTime=0; bossShotSound.play().catch(()=>{});
+    }
+}
+
+function update(){
+    if(!gameRunning) return;
+
+    if(keys.right) player.vx=SPEED; else if(keys.left) player.vx=-SPEED; else player.vx=0;
+    if(keys.up && player.grounded){ player.vy=JUMP; player.grounded=false; }
+    player.vy+=GRAVITY; player.x+=player.vx; checkWall(player); player.y+=player.vy; player.grounded=false; checkFloor(player,true);
+
+    if(player.y>VIEW_HEIGHT+200) { 
+        if(isOnlineMode) { player.x=100; player.y=100; player.vy=0; } 
+        else gameOver(); 
+    }
+
+    camera.x = player.x - VIEW_WIDTH/2 + player.w/2;
+    let mapLen = LEVELS[isOnlineMode ? 0 : currentLevel][0].length;
+    camera.x = Math.max(0, Math.min(camera.x, mapLen*TILE - VIEW_WIDTH));
+    clouds.forEach(c=>{ c.x-=c.s; if(c.x<-200) c.x=mapLen*TILE; });
+
+    tiles.forEach(t=>{ if(t.bumpAnim>0){ if(t.bumpAnim>5) t.offsetY-=4; else t.offsetY+=4; t.bumpAnim--; if(t.bumpAnim===0) t.offsetY=0; } });
+
+    burgers.forEach(b=>{
+        if(b.taken) return;
+        if(b.vy!==0){ b.vy+=GRAVITY; b.y+=b.vy; if(b.y>b.groundY){ b.y=b.groundY; b.vy=0; } }
+        if(rectIntersect(player,b)){
+            b.taken=true; score+=b.points; scoreEl.innerText=isOnlineMode?"ONLINE":score;
+            eatSound.currentTime=0; eatSound.play().catch(()=>{});
+            if(b.points>=500 || b.w>100) activateBigPlayer();
+        }
+    });
+
+    if(player.big && player.bigTime>0){
+        player.bigTime--;
+        if(player.bigTime===0){
+            const bottom=player.y+player.h; player.big=false; player.w=PLAYER_BASE_W; player.h=PLAYER_BASE_H; player.y=bottom-player.h;
+            if(drinkActive){ drinkActive=false; playerSkin="normal"; }
+        }
+    }
+
+    for(let i=enemies.length-1;i>=0;i--){
+        let e=enemies[i]; if(e.dead) continue;
+        e.vy+=GRAVITY;
+        let footX=e.vx>0?e.x+e.w+4:e.x-4; let footY=e.y+e.h+6;
+        if(!solidAt(footX,footY)) e.vx*=-1;
+        e.x+=e.vx; checkWall(e); e.y+=e.vy; checkFloor(e,false);
+
+        if(e.type==='boss'){
+            let playerAbove=(player.y+player.h)<e.y;
+            if(e.bossVariant !== 'silent'){
+                e.lookTimer = playerAbove ? e.lookTimer+1 : 0; e.lookUp = e.lookTimer > 60;
+            } else { e.lookUp = false; }
+            e.shootCooldown--;
+            if(e.shootCooldown<=0){ e.shootCooldown=180; spawnBullet(e,3.6,60); }
+        }
+
+        if(rectIntersect(player,e)){
+            if(player.vy>0 && (player.y+player.h)<(e.y+e.h*0.8)){
+                e.dead=true; player.vy=JUMP/1.5; score+=(e.type==='boss'?1000:200); scoreEl.innerText=score;
+            }else if(!isOnlineMode){ gameOver(); }
+        }
+    }
+
+    for(let i=bullets.length-1;i>=0;i--){
+        let b=bullets[i]; b.life--; if(b.life<=0){ bullets.splice(i,1); continue; }
+        let cx=b.x+b.w/2, cy=b.y+b.h/2; let tx=player.x+player.w/2, ty=player.y+player.h/2;
+        let dx=tx-cx, dy=ty-cy; let dist=Math.hypot(dx,dy)||1;
+        b.vx+=( (dx/dist)*b.speed - b.vx )*0.08; b.vy+=( (dy/dist)*b.speed - b.vy )*0.08;
+        b.x+=b.vx; b.y+=b.vy;
+
+        let hitWall=false;
+        for(let t of tiles){
+            if(!isSolidTile(t)) continue;
+            if(rectIntersect(b,{x:t.x,y:t.y+(t.offsetY||0),w:TILE,h:TILE})) { hitWall=true; break; }
+        }
+        if(hitWall){ bullets.splice(i,1); continue; }
+        if(rectIntersect(player,b) && !isOnlineMode){ bullets.splice(i,1); gameOver(); continue; }
+    }
+
+    if(finish && rectIntersect(player,finish)) reachFinish();
+
+    if(isOnlineMode && myPlayerId && currentRoom && window.firebaseUpdate){
+        const now = Date.now();
+        if(now - lastSentTime > SEND_RATE){
+            window.firebaseUpdate(window.firebaseRef(window.firebaseDB, `rooms/${currentRoom}/players/${myPlayerId}`), {
+                x: Math.round(player.x), y: Math.round(player.y),
+                skin: equippedSkin, isBig: player.big, 
+                dir: player.vx >= 0 ? 1 : -1, nickname: myNickname
+            });
+            lastSentTime = now;
+        }
+
+        // Хост синхронізує ворогів/босів та фініш з Firebase
+        if(isRoomHost && now - lastWorldSentTime > WORLD_SEND_RATE){
+            const worldRef = window.firebaseRef(window.firebaseDB, `rooms/${currentRoom}/world`);
+            const worldPayload = {
+                enemies: enemies.map(e => ({
+                    x: Math.round(e.x), y: Math.round(e.y),
+                    vx: e.vx || 0, vy: e.vy || 0,
+                    type: e.type || 'enemy',
+                    bossVariant: e.bossVariant || null,
+                    dead: !!e.dead,
+                    shootCooldown: e.shootCooldown || 0,
+                    lookTimer: e.lookTimer || 0,
+                    lookUp: !!e.lookUp
+                })),
+                burgers: burgers.map(b => ({
+                    x: Math.round(b.x), y: Math.round(b.y),
+                    taken: !!b.taken,
+                    points: b.points || 100,
+                    vy: b.vy || 0,
+                    groundY: (b.groundY != null ? b.groundY : Math.round(b.y))
+                })),
+                finish: finish ? {
+                    x: Math.round(finish.x), y: Math.round(finish.y),
+                    w: finish.w, h: finish.h
+                } : null
+            };
+            window.firebaseUpdate(worldRef, worldPayload);
+            lastWorldSentTime = now;
+        }
+
+        for(let pid in remotePlayers){
+            let rp = remotePlayers[pid];
+            rp.x += (rp.targetX - rp.x) * 0.3; rp.y += (rp.targetY - rp.y) * 0.3;
+        }
+    }
+}
+
+function draw(){
+    let grd=ctx.createLinearGradient(0,0,0,VIEW_HEIGHT);
+    grd.addColorStop(0,"#87CEEB"); grd.addColorStop(1,"#E0F6FF");
+    ctx.fillStyle=grd; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle="#FFD700"; ctx.beginPath(); ctx.arc(VIEW_WIDTH-80,80,50,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,0.8)"; clouds.forEach(c=>{ ctx.fillRect(c.x-(camera.x*0.5),c.y,c.w,c.w*0.6); });
+
+    ctx.save(); ctx.translate(-camera.x,0);
+
+    ctx.fillStyle='#5C3A21'; ctx.fillRect(camera.x-800,VIEW_HEIGHT-24,VIEW_WIDTH+1600,40);
+    for(let x=camera.x-800;x<camera.x+VIEW_WIDTH+800;x+=8){
+        let h=6+(x%16===0?4:0); ctx.fillStyle='#32CD32'; ctx.beginPath();
+        ctx.moveTo(x,VIEW_HEIGHT-24); ctx.lineTo(x+4,VIEW_HEIGHT-24-h); ctx.lineTo(x+8,VIEW_HEIGHT-24); ctx.fill();
+    }
+
+    tiles.forEach(t=>{
+        if(t.x<camera.x-TILE||t.x>camera.x+VIEW_WIDTH) return;
+        let y=t.y+(t.offsetY||0);
+        if(t.type==='grass'){ ctx.fillStyle='#654321'; ctx.fillRect(t.x,y,TILE,TILE); ctx.fillStyle='#32CD32'; ctx.fillRect(t.x,y,TILE,20); }
+        else if(t.type==='brick'){ ctx.fillStyle='#B22222'; ctx.fillRect(t.x,y,TILE,TILE); ctx.strokeStyle='#800000'; ctx.strokeRect(t.x,y,TILE,TILE); }
+        else if(t.type==='lucky'){
+            if(!t.used){ ctx.fillStyle='#FFD700'; ctx.fillRect(t.x,y,TILE,TILE); ctx.fillStyle='#000'; ctx.font="bold 40px Arial"; ctx.fillText("?",t.x+28,y+55); ctx.strokeStyle='#DAA520'; ctx.strokeRect(t.x,y,TILE,TILE); }
+            else{ ctx.fillStyle='#808080'; ctx.fillRect(t.x,y,TILE,TILE); ctx.strokeStyle='#505050'; ctx.strokeRect(t.x,y,TILE,TILE); }
+        }
+    });
+
+    if(finish){ ctx.fillStyle='gold'; ctx.fillRect(finish.x,finish.y,TILE,TILE); ctx.fillStyle='#000'; ctx.font="bold 32px Arial"; ctx.fillText("FIN",finish.x+10,finish.y+50); }
+
+    burgers.forEach(b=>{
+        if(b.taken) return;
+        if(isImgOk(imgBurger)) ctx.drawImage(imgBurger,b.x,b.y,b.w,b.h); else{ ctx.fillStyle='orange'; ctx.fillRect(b.x,b.y,b.w,b.h); }
+    });
+
+    enemies.forEach(e=>{
+        if(e.dead) return;
+        if(e.type==='boss'){
+            let img = null;
+            if(e.bossVariant === 'silent'){ img = isImgOk(imgBossSilent) ? imgBossSilent : null; }
+            else { img = (e.lookUp && isImgOk(imgBossLook)) ? imgBossLook : (isImgOk(imgBossNormal) ? imgBossNormal : null); }
+            if(img) ctx.drawImage(img,e.x,e.y,e.w,e.h); else { ctx.fillStyle='#550000'; ctx.fillRect(e.x,e.y,e.w,e.h); }
+        } else {
+            if(isImgOk(imgEnemy)) ctx.drawImage(imgEnemy,e.x,e.y,e.w,e.h); else { ctx.fillStyle='#8B0000'; ctx.fillRect(e.x,e.y,e.w,e.h); }
+        }
+    });
+
+    bullets.forEach(b=>{
+        let img = (b.bulletType === 'silent') ? imgBulletSilent : imgBullet;
+        if(img.complete) ctx.drawImage(img,b.x,b.y,b.w,b.h); else{ ctx.fillStyle='#FFD166'; ctx.fillRect(b.x,b.y,b.w,b.h); }
+    });
+
+    if(isOnlineMode){
+        for(let pid in remotePlayers){
+            let rp = remotePlayers[pid]; 
+            ctx.globalAlpha = 0.8; 
+
+            let rImg;
+            if (rp.isBig) {
+                rImg = (isImgOk(imgSuperForm)) ? imgSuperForm : imgPlayer;
+            } else {
+                if (rp.skin === 'naminalo' && isImgOk(imgSkinNaminalo)) {
+                    rImg = imgSkinNaminalo;
+                } else {
+                    rImg = imgPlayer;
+                }
+            }
+
+            let drawW = PLAYER_BASE_W;
+            let drawH = PLAYER_BASE_H;
+            let drawY = rp.y; 
+
+            if (rp.isBig) {
+                drawW = PLAYER_BASE_W * BIG_SCALE;
+                drawH = PLAYER_BASE_H * BIG_SCALE;
+            }
+
+            if(rImg.complete) {
+                ctx.drawImage(rImg, rp.x, drawY, drawW, drawH); 
+            } else { 
+                ctx.fillStyle='blue'; 
+                ctx.fillRect(rp.x, drawY, drawW, drawH); 
+            }
+            
+            ctx.globalAlpha = 1.0; 
+            ctx.fillStyle = "white"; 
+            ctx.font = "bold 14px Arial"; 
+            ctx.textAlign = "center";
+            ctx.shadowColor = "black"; ctx.shadowBlur = 4;
+            ctx.fillText(rp.nickname || "Player", rp.x + drawW/2, drawY - 10); 
+            ctx.shadowBlur = 0;
+            ctx.textAlign = "start";
+        }
+    }
+
+    let blink = player.big && player.bigTime<=3*60 && (Math.floor(player.bigTime/5)%2===0);
+    
+    if(!blink){
+        let imgToUse;
+        if (playerSkin === "superDrink" && isImgOk(imgSuperForm)) {
+            imgToUse = imgSuperForm;
+        } else if (equippedSkin === "naminalo" && isImgOk(imgSkinNaminalo)) {
+            imgToUse = imgSkinNaminalo;
+        } else {
+            imgToUse = imgPlayer;
+        }
+
+        if(isImgOk(imgToUse)) {
+            ctx.drawImage(imgToUse, player.x, player.y, player.w, player.h);
+        } else { 
+            ctx.fillStyle='blue'; 
+            ctx.fillRect(player.x, player.y, player.w, player.h); 
+        }
+
+        if(isOnlineMode){
+            ctx.fillStyle = "#FFD700"; 
+            ctx.font = "bold 14px Arial"; 
+            ctx.textAlign = "center";
+            ctx.fillText(myNickname, player.x + player.w/2, player.y - 10); 
+            ctx.textAlign = "start";
+        }
+    }
+
+    ctx.restore();
+    const hudX=20, hudY=VIEW_HEIGHT-70;
+    if(isImgOk(imgSuperIcon)) ctx.drawImage(imgSuperIcon,hudX,hudY,50,50); else{ ctx.fillStyle='#00BFFF'; ctx.fillRect(hudX,hudY,50,50); }
+    ctx.fillStyle='#FFFFFF'; ctx.font="bold 20px Arial"; ctx.fillText("x"+superCharges,hudX+60,hudY+22); ctx.font="bold 22px Arial"; ctx.fillText("G",hudX+60,hudY+45);
+}
+
+function rectIntersect(a,b){ return a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y; }
+
+function checkWall(obj){
+    tiles.forEach(t=>{
+        if(!isSolidTile(t)) return;
+        let y=t.y+(t.offsetY||0); let w={x:t.x,y,w:TILE,h:TILE};
+        if(rectIntersect(obj,w)){ if(obj.vx>0) obj.x=w.x-obj.w; else if(obj.vx<0) obj.x=w.x+w.w; if(obj.type==='enemy'||obj.type==='boss') obj.vx*=-1; }
+    });
+}
+function checkFloor(obj,isPlayer){
+    tiles.forEach(t=>{
+        if(!isSolidTile(t)) return;
+        let y=t.y+(t.offsetY||0); let w={x:t.x,y,w:TILE,h:TILE};
+        if(obj.x+obj.w>w.x+5 && obj.x<w.x+w.w-5){
+            if(obj.y+obj.h>w.y && obj.y+obj.h<w.y+w.h && obj.vy>=0){ obj.y=w.y-obj.h; obj.grounded=true; obj.vy=0; }
+            else if(obj.y<w.y+w.h && obj.y>w.y && obj.vy<0){
+                obj.y=w.y+w.h; obj.vy=0;
+                if(isPlayer){ if(t.type==='lucky'&&!t.used){ t.used=true; t.bumpAnim=10; burgers.push({x:t.x+(TILE-160)/2, y:t.y-160, w:160, h:160, vy:-8, groundY:t.y-160, taken:false, points:500}); } if(t.type==='brick') t.bumpAnim=10; }
+            }
+        }
+    });
+}
+function gameOver(){
+    gameRunning=false; msgText.innerText="GAME OVER"; msgText.style.color="red"; msgInfo.innerHTML="RESTART - R";
+    msgExtra.textContent=FUN_LINES_LOSE[Math.floor(Math.random()*FUN_LINES_LOSE.length)]; msgLayer.style.display='block'; score=0; scoreEl.innerText="0";
+}
+function reachFinish(){
+    gameRunning=false;
+    
+    if(!isOnlineMode) {
+        savedScore += score; 
+        saveGameData();     
+    }
+
+    const isWin = (currentLevel < LEVELS.length-1);
+    msgText.innerText = isWin ? "РІВЕНЬ ПРОЙДЕНО!" : "ПЕРЕМОГА!";
+    msgText.style.color = isWin ? "#32CD32" : "#FFD700";
+    msgInfo.innerHTML = "RESTART - R<br>Наступний рівень - ПРОБІЛ";
+    let extraText = FUN_LINES_WIN[Math.floor(Math.random()*FUN_LINES_WIN.length)];
+    extraText += `<br><br><span style="color:#FFD700; font-size:18px;">В гаманці: ${savedScore} балів</span>`;
+    msgExtra.innerHTML = extraText; 
+    msgLayer.style.display='block';
+}
+function nextStepAfterFinish(){ if(currentLevel<LEVELS.length-1){ currentLevel++; loadLevel(LEVELS[currentLevel]); gameRunning=true; msgLayer.style.display='none'; levelEl.innerText=currentLevel+1; }else{ openMainMenu(); } }
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+
+window.addEventListener('keydown',e=>{
+    if(e.code==='KeyU') keyU=true; if(e.code==='KeyZ') keyZ=true;
+    if(e.code==='KeyB') keyB=true; if(e.code==='KeyO') keyO=true;
+    if(e.code==='KeyN') keyN=true; if(e.code==='KeyP') keyP=true;
+    checkSecrets();
+    
+    if(e.code === 'KeyK'){ 
+        if(gameRunning) {
+            resetGameState(); 
+            openMainMenu();   
+        }
+        return; 
+    }
+
+    if(gameRunning && !inMenu){
+        if(e.code==='KeyD'||e.code==='ArrowRight') keys.right=true; if(e.code==='KeyA'||e.code==='ArrowLeft') keys.left=true;
+        if(e.code==='KeyW'||e.code==='ArrowUp'||e.code==='Space') keys.up=true; if(e.code==='KeyG') useSuperDrink();
+    }else if(!gameRunning && !inMenu && msgLayer.style.display==='block'){
+        if(e.code==='KeyR'){ 
+            if(isOnlineMode) startOnlineGame(); 
+            else if(msgText.innerText==="GAME OVER") { 
+                resetGameState(); 
+                loadLevel(LEVELS[currentLevel]); 
+                gameRunning=true; 
+                msgLayer.style.display='none'; 
+            } 
+            else openMainMenu(); 
+        }
+        if((msgText.innerText==="РІВЕНЬ ПРОЙДЕНО!"||msgText.innerText==="ПЕРЕМОГА!") && e.code==='Space'){ 
+            msgLayer.style.display='none'; 
+            nextStepAfterFinish(); 
+        }
+    }
+});
+window.addEventListener('keyup',e=>{
+    if(e.code==='KeyU') keyU=false; if(e.code==='KeyZ') keyZ=false;
+    if(e.code==='KeyB') keyB=false; if(e.code==='KeyO') keyO=false;
+    if(e.code==='KeyN') keyN=false; if(e.code==='KeyP') keyP=false;
+    if(e.code==='KeyD'||e.code==='ArrowRight') keys.right=false; if(e.code==='KeyA'||e.code==='ArrowLeft') keys.left=false;
+    if(e.code==='KeyW'||e.code==='ArrowUp'||e.code==='Space') keys.up=false;
+});
+</script>
+</body>
+</html>
